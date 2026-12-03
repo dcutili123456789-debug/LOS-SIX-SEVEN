@@ -7,6 +7,7 @@ from ventanas.suministros import Suministros
 from ventanas.movimiento import Movimiento
 from ventanas.consultas import Consultas
 from ventanas.estadisticas import Estadisticas
+from ventanas.reportes import Reportes
 class App(tk.Tk):
     def __init__(self):
         super().__init__(); self.title('La Estancia | Sistema de gestión'); self.geometry('1100x720'); self.minsize(900,650); configurar(self); self.mostrar_login()
@@ -21,7 +22,7 @@ class App(tk.Tk):
         etiqueta(menu,'Sistema de gestión',bg=AZUL,fg=BLANCO).pack(anchor='w',padx=20,pady=(0,30))
         zona=tk.Frame(self,bg=FONDO); zona.pack(side='left',fill='both',expand=True)
         self.pantallas={}; self.botones={}
-        for nombre,clase in [('Residentes',Residentes),('Historial',Historial),('Suministros',Suministros),('Movimiento',Movimiento),('Consultas',Consultas),('Estadísticas',Estadisticas)]:
+        for nombre,clase in [('Residentes',Residentes),('Historial',Historial),('Suministros',Suministros),('Movimiento',Movimiento),('Consultas',Consultas),('Estadísticas',Estadisticas),('Reportes',Reportes)]:
             p=clase(zona); p.place(x=0,y=0,relwidth=1,relheight=1); self.pantallas[nombre]=p
             b=tk.Button(menu,text=nombre,anchor='w',padx=14,pady=15,bg=AZUL,fg=BLANCO,activebackground=AMARILLO,activeforeground=AZUL,bd=0,relief='flat',cursor='hand2',font=(FUENTE,12),command=lambda n=nombre:self.ir(n)); b.pack(fill='x',padx=12,pady=3); self.botones[nombre]=b
         boton(menu,'Cerrar sesión',self.mostrar_login,sec=True).pack(side='bottom',fill='x',padx=12,pady=18)

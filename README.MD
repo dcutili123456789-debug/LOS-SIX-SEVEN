@@ -30,6 +30,7 @@ Aplicación de escritorio en Python y Tkinter para gestionar residentes, histori
         ├── historial.py
         ├── login.py
         ├── movimiento.py
+        ├── reportes.py
         ├── residentes.py
         └── suministros.py
 ```
@@ -98,6 +99,7 @@ MySQL confirma automáticamente los cambios de estructura. Si un paso falla, man
 
 - **Suministros** registra el saldo inicial del lote. **Movimientos** registra las entradas y salidas posteriores. Un trigger ajusta el saldo en la misma transacción y rechaza operaciones sobre lotes vencidos o salidas sin stock suficiente. La fecha de vencimiento cuenta como último día de vigencia.
 - **Consultas** muestra stock disponible, lotes vencidos o próximos a vencer y los registros existentes. Puede editar el contacto familiar, la evolución clínica y el vencimiento. La baja de un residente conserva sus relaciones. Un registro clínico con prescripciones y un lote con saldo o movimientos se conservan. Los movimientos forman el historial de auditoría.
+- **Reportes** genera tablas de stock, vencimientos y movimientos por fecha. Seleccione el tipo, pulse **Generar** y use **Exportar CSV** para guardar las filas mostradas.
 - **Estadísticas** suma unidades de los movimientos y usa el stock disponible. Los porcentajes de las gráficas con cinco resultados se calculan sobre esos resultados.
 - Ejecute `SOURCE base_de_datos/demo.sql` una vez en una instalación nueva reservada para pruebas. Carga datos ficticios y deja 10 unidades de un lote que vence dentro de 20 días.
 - Ejecute `SOURCE base_de_datos/consultas.sql` para consultar faltantes, vencimientos, historiales por residente y unidades por tipo de movimiento. `CALL consultar_vencimientos(30)` incluye existencias vencidas y las que vencen en los próximos 30 días.

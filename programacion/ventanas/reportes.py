@@ -1,0 +1,155 @@
+import csv
+import tkinter as tk
+from datetime import date, timedelta
+from tkinter import filedialog, messagebox, ttk
+
+from db import consultar, fecha, mostrar
+from ventanas.base import seguro
+from ventanas.estilo import BLANCO, boton, campos, etiqueta, pagina
+
+REPORTES = {
+    "Stock": (
+        ("Insumo", "Categoría", "Stock físico", "Disponible", "Mínimo", "Estado"),
+        """SELECT nombre, categoria, stock_fisico, stock_disponible, stock_min,
+                  IF(stock_disponible < stock_min, 'Bajo mínimo', 'Suficiente')
+           FROM v_stock ORDER BY nombre, categoria, id_insumo""",
+    ),
+    "Vencimientos": (
+        ("Insumo", "Lote", "Unidades", "Vence", "Días restantes", "Estado"),
+        """SELECT nombre, numero_lote, cantidad, vence, dias_restantes, estado
+           FROM v_vencimientos WHERE cantidad > 0 AND dias_restantes <= 30
+           ORDER BY vence, nombre, id_lote""",
+    ),
+    "Movimientos": (
+        ("Fecha", "Tipo", "Insumo", "Lote", "Unidades"),
+        """SELECT m.fecha, m.tipo, i.nombre, l.numero_lote, m.cantidad
+           FROM Movimiento m JOIN Lote l ON l.id_lote=m.id_lote
+           JOIN Insumo i ON i.id_insumo=l.id_insumo
+           WHERE m.fecha BETWEEN %s AND %s ORDER BY m.fecha, m.id_movimiento""",
+    ),
+}
+DESCRIPCIONES = {
+    "Stock": "Existencias por insumo y alerta de stock mínimo.",
+    "Vencimientos": "Lotes con existencias vencidas o que vencen en los próximos 30 días.",
+    "Movimientos": "Entradas y salidas entre las dos fechas, ambas incluidas.",
+}
+
+
+def periodo(desde, hasta):
+    inicio, fin = fecha(desde), fecha(hasta)
+    if inicio > fin:
+        raise ValueError("La fecha inicial debe ser anterior o igual a la final.")
+    return inicio, fin
+
+
+def celda_csv(valor):
+    # Evitar que una hoja de cálculo ejecute texto ingresado como fórmula.
+    if isinstance(valor, str) and valor.lstrip().startswith(("=", "+", "-", "@")):
+        return "'" + valor
+    if isinstance(valor, date):
+        return valor.strftime("%d/%m/%Y")
+    return valor
+
+
+class Reportes(tk.Frame):
+    def __init__(self, padre):
+        super().__init__(padre)
+        self.columnas = ()
+        self.filas = []
+        self.tipo_generado = None
+        card = pagina(self, "Reportes")
+        etiqueta(card, "Tipo de reporte").pack(anchor="w")
+        self.tipo = ttk.Combobox(card, values=list(REPORTES), state="readonly", width=24)
+        self.tipo.set("Stock")
+        self.tipo.pack(anchor="w", pady=(5, 8))
+        self.tipo.bind("<<ComboboxSelected>>", self.cambiar_tipo)
+        self.descripcion = etiqueta(card, "")
+        self.descripcion.pack(anchor="w")
+
+        self.fechas = tk.Frame(card, bg=BLANCO)
+        self.filtro = campos(self.fechas, [
+            ("desde", "Desde (dd/mm/aaaa)"), ("hasta", "Hasta (dd/mm/aaaa)")
+        ])
+        hoy = date.today()
+        for clave, dia in (("desde", hoy - timedelta(days=29)), ("hasta", hoy)):
+            self.filtro[clave].insert(0, dia.strftime("%d/%m/%Y"))
+            self.filtro[clave].bind("<KeyRelease>", self.invalidar)
+
+        acciones = tk.Frame(card, bg=BLANCO)
+        acciones.pack(fill="x", pady=12)
+        boton(acciones, "Generar", self.generar).pack(side="left", padx=(0, 8))
+        self.exportar_boton = boton(acciones, "Exportar CSV", self.exportar, sec=True)
+        self.exportar_boton.pack(side="left")
+        self.estado = etiqueta(card, "")
+        self.estado.pack(anchor="w", pady=(0, 5))
+
+        area = tk.Frame(card, bg=BLANCO)
+        area.pack(fill="both", expand=True)
+        self.tabla = ttk.Treeview(area, show="headings", height=8)
+        vertical = ttk.Scrollbar(area, orient="vertical", command=self.tabla.yview)
+        horizontal = ttk.Scrollbar(area, orient="horizontal", command=self.tabla.xview)
+        self.tabla.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
+        vertical.pack(side="right", fill="y")
+        horizontal.pack(side="bottom", fill="x")
+        self.tabla.pack(fill="both", expand=True)
+        self.cambiar_tipo()
+
+    def refrescar(self):
+        self.invalidar()
+
+    def cambiar_tipo(self, _evento=None):
+        tipo = self.tipo.get()
+        self.descripcion.config(text=DESCRIPCIONES[tipo])
+        if tipo == "Movimientos":
+            self.fechas.pack(fill="x", after=self.descripcion)
+        else:
+            self.fechas.pack_forget()
+        self.invalidar()
+
+    def invalidar(self, _evento=None):
+        self.filas = []
+        self.tabla.delete(*self.tabla.get_children())
+        self.exportar_boton.config(state="disabled")
+        self.estado.config(text="Genera un reporte para ver los resultados.")
+
+    @seguro
+    def generar(self):
+        self.invalidar()
+        tipo = self.tipo.get()
+        parametros = ()
+        if tipo == "Movimientos":
+            parametros = periodo(self.filtro["desde"].get(), self.filtro["hasta"].get())
+        columnas, sql = REPORTES[tipo]
+        filas = consultar(sql, parametros)
+        self.tabla.configure(columns=columnas)
+        for columna in columnas:
+            self.tabla.heading(columna, text=columna)
+            self.tabla.column(columna, width=115, minwidth=80)
+        for fila in filas:
+            self.tabla.insert("", "end", values=mostrar(fila))
+        self.tipo_generado, self.columnas, self.filas = tipo, columnas, filas
+        if filas:
+            self.exportar_boton.config(state="normal")
+            self.estado.config(text=f"Registros: {len(filas)}")
+        else:
+            self.estado.config(text="No se encontraron registros.")
+
+    def exportar(self):
+        if not self.filas:
+            return
+        ruta = filedialog.asksaveasfilename(
+            parent=self, title="Exportar reporte", defaultextension=".csv",
+            filetypes=[("Archivo CSV", "*.csv")],
+            initialfile=f"reporte_{self.tipo_generado.lower()}_{date.today().isoformat()}.csv",
+        )
+        if not ruta:
+            return
+        try:
+            with open(ruta, "w", encoding="utf-8-sig", newline="") as archivo:
+                escritor = csv.writer(archivo, delimiter=";")
+                escritor.writerow(self.columnas)
+                escritor.writerows([celda_csv(valor) for valor in fila] for fila in self.filas)
+        except OSError as error:
+            messagebox.showerror("No se pudo exportar", str(error), parent=self)
+            return
+        self.estado.config(text=f"CSV exportado. Registros: {len(self.filas)}")
