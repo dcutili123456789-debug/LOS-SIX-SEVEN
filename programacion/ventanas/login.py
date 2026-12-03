@@ -1,7 +1,7 @@
 from ventanas.estilo import *
 import tkinter as tk
 from tkinter import messagebox
-from db import consultar, hash_clave
+from db import autenticar
 
 
 class Login(tk.Frame):
@@ -21,8 +21,7 @@ class Login(tk.Frame):
 
     def ingresar(self):
         try:
-            r = consultar("SELECT id_usuario FROM Usuario WHERE usuario=%s AND contrasena=%s",
-                          (self.usuario.get().strip(), hash_clave(self.clave.get())))
+            r = autenticar(self.usuario.get().strip(), self.clave.get())
         except Exception as error:
             messagebox.showerror("Error", str(error))
             return

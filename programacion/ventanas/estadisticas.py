@@ -7,13 +7,14 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from db import consultar
 
 CONSULTAS = {
-    "Residentes por sexo": "SELECT sexo, COUNT(*) FROM Residente GROUP BY sexo",
-    "Patologías más frecuentes": "SELECT patologia, COUNT(*) FROM Historial "
-                                 "GROUP BY patologia ORDER BY COUNT(*) DESC LIMIT 5",
-    "Stock por insumo": "SELECT i.nombre, SUM(l.cantidad) FROM Lote l "
-                        "JOIN Insumo i ON i.id_insumo = l.id_insumo "
-                        "GROUP BY i.nombre ORDER BY SUM(l.cantidad) DESC LIMIT 5",
-    "Entradas vs salidas": "SELECT tipo, COUNT(*) FROM Movimiento GROUP BY tipo",
+    "Residentes por sexo": "SELECT sexo, COUNT(*) FROM Residente WHERE fecha_baja IS NULL GROUP BY sexo",
+    "Registros por patología (5 primeros)": "SELECT patologia, COUNT(*) FROM Historial "
+                                 "GROUP BY patologia ORDER BY COUNT(*) DESC, patologia LIMIT 5",
+    "Stock disponible por insumo (5 primeros)": (
+        "SELECT CONCAT(nombre, ' / ', categoria, ' #', id_insumo), stock_disponible "
+        "FROM v_stock ORDER BY stock_disponible DESC,id_insumo LIMIT 5"
+    ),
+    "Unidades de entrada y salida": "SELECT tipo, SUM(cantidad) FROM Movimiento GROUP BY tipo",
 }
 
 
@@ -78,7 +79,7 @@ class Estadisticas(tk.Frame):
     def refrescar(self):
         try:
             filas = consultar(CONSULTAS[self.opcion.get()])
-            nacimientos = consultar("SELECT fecha_nac FROM Residente")
+            nacimientos = consultar("SELECT fecha_nac FROM Residente WHERE fecha_baja IS NULL")
         except Exception as error:
             messagebox.showerror("Error", str(error))
             return
@@ -91,8 +92,8 @@ class Estadisticas(tk.Frame):
         else:
             nombres = [str(f[0]) for f in filas]
             valores = [int(f[1]) for f in filas]
-            total = sum(valores) or 1
-            porcentajes = [porcentaje(v, total) for v in valores]
+            total = sum(valores)
+            porcentajes = [porcentaje(v, total) if total else 0 for v in valores]
 
             barras, pastel = self.figura.subplots(1, 2)
             grafica = barras.bar(nombres, valores, color=[AZUL, AMARILLO, "#6386BA", "#E2B85A", "#8297B4"][:len(valores)])
@@ -101,15 +102,19 @@ class Estadisticas(tk.Frame):
             barras.tick_params(axis="x", labelrotation=30)
 
             etiquetas = [f"{n}\n{p:.1f}%" for n, p in zip(nombres, porcentajes)]
-            pastel.pie(valores, labels=etiquetas, colors=[AZUL, AMARILLO, "#6386BA", "#E2B85A", "#8297B4"])
+            if total:
+                pastel.pie(valores, labels=etiquetas, colors=[AZUL, AMARILLO, "#6386BA", "#E2B85A", "#8297B4"])
+            else:
+                pastel.text(0.5, 0.5, "Sin unidades disponibles", ha="center")
+                pastel.set_axis_off()
             pastel.set_title("Porcentaje")
             self.figura.tight_layout()
             self.lienzo.draw()
 
-            detalle = "   ".join(f"{n}: {v}/{total} = {p:.1f}%"
+            detalle = "   ".join(f"{n}: {v} ({p:.1f}%)"
                                  for n, v, p in zip(nombres, valores, porcentajes))
             self.resumen.config(text=f"{detalle}\n"
-                                     f"Total: {total}   Promedio: {promedio(valores):.1f}   "
+                                     f"Total mostrado: {total}   Promedio: {promedio(valores):.1f}   "
                                      f"Mediana: {mediana(valores)}   "
                                      f"Desv. estándar: {desviacion(valores):.1f}")
 
