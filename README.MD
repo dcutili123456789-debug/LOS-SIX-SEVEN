@@ -2,21 +2,76 @@
 
 Aplicación de escritorio en Python y Tkinter para gestionar residentes, historial clínico, prescripciones, suministros y movimientos de inventario. La base de datos es MySQL.
 
+## Estructura del proyecto
+
+```text
+.
+├── README.MD
+├── BITACORA.MD
+├── base_de_datos/
+│   ├── instalacion.sql
+│   ├── migracion.sql
+│   ├── demo.sql
+│   ├── consultas.sql
+│   ├── los six seven.sql
+│   ├── segunda version base de datos.sql
+│   └── integridad de la base de datos.sql
+└── programacion/
+    ├── .env
+    ├── main.py
+    ├── db.py
+    ├── crear_usuario.py
+    ├── requirements.txt
+    └── ventanas/
+        ├── base.py
+        ├── consultas.py
+        ├── estadisticas.py
+        ├── estilo.py
+        ├── historial.py
+        ├── login.py
+        ├── movimiento.py
+        ├── residentes.py
+        └── suministros.py
+```
+
 ## Requisitos
 
 - MySQL 8.0.16 o posterior de la serie 8 y su cliente `mysql`.
 - Python 3.10 o posterior con Tkinter.
 - Una cuenta de MySQL con permisos de instalación para el SQL y una cuenta de aplicación con los permisos que necesitan los formularios.
 
-## Instalación nueva
+## Preparar MySQL
 
-Desde la raíz del repositorio, abra el cliente MySQL con una cuenta autorizada para crear la base y sus objetos, y ejecute:
+Elija el primer script según el estado de la base:
+
+| Estado de la base | Script que se ejecuta primero |
+| --- | --- |
+| Instalación nueva, sin `gestion_tercera_edad` | [`base_de_datos/instalacion.sql`](base_de_datos/instalacion.sql) |
+| Base existente con el esquema de la segunda versión | [`base_de_datos/migracion.sql`](base_de_datos/migracion.sql), después de hacer el respaldo indicado abajo |
+
+Para una instalación nueva, abra el cliente MySQL desde la raíz del repositorio con una cuenta autorizada para crear la base y sus objetos. En el cliente, ejecute:
 
 ```sql
 SOURCE base_de_datos/instalacion.sql
 ```
 
-El script crea `gestion_tercera_edad`. Si ya existe, siga el procedimiento de migración. Los tres scripts SQL con nombres en español y espacios corresponden al historial del proyecto.
+Ese script instala el esquema completo. Para una instalación de prueba, el orden es:
+
+1. `base_de_datos/instalacion.sql` crea la base y sus objetos.
+2. `base_de_datos/demo.sql` carga datos ficticios. Es opcional y se ejecuta una sola vez, en una base de prueba recién instalada.
+3. `base_de_datos/consultas.sql` ejecuta consultas de ejemplo. Es opcional y también puede ejecutarse después de una migración.
+
+### Scripts históricos
+
+Estos archivos documentan la instalación anterior. Su orden histórico era:
+
+1. [`los six seven.sql`](base_de_datos/los%20six%20seven.sql)
+2. [`segunda version base de datos.sql`](base_de_datos/segunda%20version%20base%20de%20datos.sql)
+3. [`integridad de la base de datos.sql`](base_de_datos/integridad%20de%20la%20base%20de%20datos.sql)
+
+Para instalar la versión actual desde cero, use únicamente `instalacion.sql` antes de los pasos opcionales.
+
+## Preparar y abrir la aplicación
 
 En la terminal del sistema, instale las dependencias y cree una cuenta de la aplicación:
 
@@ -30,7 +85,7 @@ El programa lee `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` y `DB_NAME` desde
 
 ## Migrar una base existente
 
-La migración requiere el esquema de la segunda versión, con o sin el archivo de integridad original.
+La migración parte de una base que ya recibió `los six seven.sql` y `segunda version base de datos.sql`. Puede tener aplicado también `integridad de la base de datos.sql`.
 
 1. Detenga todas las copias de la app. Haga un respaldo completo y compruebe la restauración en una base aislada. Use las opciones `--routines --triggers` de `mysqldump` para incluir los objetos SQL.
 2. Desde la raíz ejecute `SOURCE base_de_datos/migracion.sql` en una sesión MySQL que se detenga ante errores. Por ejemplo, `mysql --abort-source-on-error -u USUARIO -p -e "SOURCE base_de_datos/migracion.sql"`. Revise cualquier error antes de continuar. Si el script encuentra insumos duplicados por nombre y categoría, hay que resolverlos preservando sus referencias antes de instalar la restricción.
@@ -55,17 +110,5 @@ MySQL confirma automáticamente los cambios de estructura. Si un paso falla, man
 | 2 | Pablo Mateo Camacho Gonzales | lider de documento/developer| thmtx |
 | 3 | Diego Cutilli Condori | scrum master/developer| dcutilli123456789 |
 | 4 | Jhanio Raul Suxo | developer | jhanniorm0104 |
-
-# 🛠️ Tecnologías utilizadas
-
-| Tecnología | Versión / información |
-|---|---|
-| Python | **3.14** |
-| Tkinter | Incluido con Python |
-| MySQL | Base de datos utilizada |
-| Git | Control de versiones |
-| GitHub | Repositorio del proyecto |
-
-> La versión de Python utilizada en el proyecto corresponde a **Python 3.14**. El archivo `__pycache__/login.cpython-314.pyc` confirma el entorno CPython 3.14 utilizado.
 
 [Bitácora del proyecto](BITACORA.MD)
