@@ -1,6 +1,6 @@
 # La Estancia
 
-Aplicación de escritorio en Python y Tkinter para gestionar residentes, historial clínico, prescripciones, suministros y movimientos de inventario. La base de datos es MySQL.
+Aplicación de escritorio desarrollada en Python mediante la biblioteca Tkinter, orientada a la gestión integral de residentes. Permite administrar datos personales, consultar y actualizar historiales clínicos, controlar prescripciones médicas, gestionar suministros y registrar los movimientos de inventario, facilitando el seguimiento de entradas y salidas de productos. Cuenta con una interfaz gráfica organizada por módulos que permite acceder fácilmente a sus diferentes funciones. Para almacenar, organizar y administrar toda la información del sistema, utiliza una base de datos MySQL.
 
 ## Estructura del proyecto
 
