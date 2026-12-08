@@ -4,9 +4,20 @@ from datetime import date, timedelta
 from tkinter import filedialog, messagebox, ttk
 
 from db import consultar, fecha, mostrar
-from ventanas.base import seguro
-from ventanas.estilo import BLANCO, boton, campos, etiqueta, pagina
+from ventanas.estilo import BLANCO, boton, campos, etiqueta, pagina, colorear, configurar_tags
+import functools
+import mysql.connector
 
+def seguro(fn):
+    @functools.wraps(fn)
+    def envoltura(*a, **k):
+        try:
+            return fn(*a, **k)
+        except ValueError as e:
+            messagebox.showerror("Dato inválido", str(e))
+        except mysql.connector.Error as e:
+            messagebox.showerror("Error de base de datos", e.msg)
+    return envoltura
 REPORTES = {
     "Stock": (
         ("Insumo", "Categoría", "Stock físico", "Disponible", "Mínimo", "Estado"),
@@ -86,6 +97,7 @@ class Reportes(tk.Frame):
         area = tk.Frame(card, bg=BLANCO)
         area.pack(fill="both", expand=True)
         self.tabla = ttk.Treeview(area, show="headings", height=8)
+        configurar_tags(self.tabla)
         vertical = ttk.Scrollbar(area, orient="vertical", command=self.tabla.yview)
         horizontal = ttk.Scrollbar(area, orient="horizontal", command=self.tabla.xview)
         self.tabla.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
@@ -126,7 +138,11 @@ class Reportes(tk.Frame):
             self.tabla.heading(columna, text=columna)
             self.tabla.column(columna, width=115, minwidth=80)
         for fila in filas:
-            self.tabla.insert("", "end", values=mostrar(fila))
+            valores, tags = mostrar(fila), ()
+            if "Estado" in columnas:
+                k = columnas.index("Estado")
+                valores[k], tags = colorear(valores[k])
+            self.tabla.insert("", "end", values=valores, tags=tags)
         self.tipo_generado, self.columnas, self.filas = tipo, columnas, filas
         if filas:
             self.exportar_boton.config(state="normal")

@@ -20,6 +20,10 @@ CONSULTAS = {
 
 # ================= FÓRMULAS MATEMÁTICAS =================
 
+def coma(x):
+    return f"{x:.1f}".replace(".", ",")
+
+
 def porcentaje(valor, total):
     # porcentaje = valor / total * 100
     return valor / total * 100
@@ -111,18 +115,18 @@ class Estadisticas(tk.Frame):
             self.figura.tight_layout()
             self.lienzo.draw()
 
-            detalle = "   ".join(f"{n}: {v} ({p:.1f}%)"
+            detalle = "   ".join(f"{n}: {v} ({coma(p)}%)"
                                  for n, v, p in zip(nombres, valores, porcentajes))
             self.resumen.config(text=f"{detalle}\n"
-                                     f"Total mostrado: {total}   Promedio: {promedio(valores):.1f}   "
+                                     f"Total mostrado: {total}   Promedio: {coma(promedio(valores))}   "
                                      f"Mediana: {mediana(valores)}   "
-                                     f"Desv. estándar: {desviacion(valores):.1f}")
+                                     f"Desv. estándar: {coma(desviacion(valores))}")
 
         edades = [calcular_edad(f[0]) for f in nacimientos]
         if edades:
-            self.edades.config(text=f"Edad de los residentes → Promedio: {promedio(edades):.1f}   "
+            self.edades.config(text=f"Edad de los residentes → Promedio: {coma(promedio(edades))}   "
                                     f"Mediana: {mediana(edades)}   "
-                                    f"Desv. estándar: {desviacion(edades):.1f}   "
+                                    f"Desv. estándar: {coma(desviacion(edades))}   "
                                     f"Mín: {min(edades)}   Máx: {max(edades)}")
         else:
             self.edades.config(text="Sin residentes registrados")

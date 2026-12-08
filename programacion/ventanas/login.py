@@ -1,6 +1,5 @@
 from ventanas.estilo import *
 import tkinter as tk
-from tkinter import messagebox
 from db import autenticar
 
 
@@ -15,17 +14,20 @@ class Login(tk.Frame):
         etiqueta(card,'Usuario').pack(anchor='w')
         self.usuario=entrada(card,width=30); self.usuario.pack(fill='x',ipady=10,pady=(5,14))
         etiqueta(card,'Contraseña').pack(anchor='w')
-        self.clave=entrada(card,width=30,show='*'); self.clave.pack(fill='x',ipady=10,pady=(5,22))
+        self.clave=entrada(card,width=30,show='*'); self.clave.pack(fill='x',ipady=10,pady=(5,10))
+        self.error=etiqueta(card,'',fg=ROJO,font=(FUENTE,11,'bold'),wraplength=300,justify='left')
+        self.error.pack(anchor='w',pady=(0,12))
         boton(card,'Ingresar',self.ingresar,amarillo=True).pack(fill='x')
         self.clave.bind('<Return>',lambda e:self.ingresar()); self.usuario.focus_set()
 
     def ingresar(self):
+        nombre=self.usuario.get().strip()
         try:
-            r = autenticar(self.usuario.get().strip(), self.clave.get())
+            r = autenticar(nombre, self.clave.get())
         except Exception as error:
-            messagebox.showerror("Error", str(error))
+            self.error.config(text=str(error))
             return
         if r:
-            self.al_entrar()
+            self.al_entrar(nombre)
         else:
-            messagebox.showerror("Login", "Usuario o contraseña incorrectos")
+            self.error.config(text="Usuario o contraseña incorrectos")
