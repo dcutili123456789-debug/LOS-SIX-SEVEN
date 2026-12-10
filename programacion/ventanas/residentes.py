@@ -1,12 +1,14 @@
 from ventanas.estilo import *
 import tkinter as tk
 from tkinter import ttk
-from db import transaccion, consultar, requerir, fecha, mostrar
+import re
+from db import (transaccion, consultar, requerir, mostrar, fecha_nacimiento, fecha_ingreso,
+                EDAD_MINIMA)
 from ventanas.estadisticas import calcular_edad
 
 CAMPOS = [("ci", "CI"), ("ingreso", "Fecha de ingreso (dd/mm/aaaa)"),
           ("nombre", "Nombre(s)"), ("apellidos", "Apellido(s)"),
-          ("nac", "Fecha de nacimiento (dd/mm/aaaa)"), ("sexo", "Sexo"),
+          ("nac", f"Fecha de nacimiento (dd/mm/aaaa) · mínimo {EDAD_MINIMA} años"), ("sexo", "Sexo"),
           ("contacto", "Contacto familiar (nombre y teléfono)")]
 OBLIGATORIOS = ("ci", "ingreso", "nombre", "apellidos", "nac", "sexo")
 COLUMNAS = ["CI", "Nombre", "Sexo", "Ingreso", "Contacto familiar"]
@@ -27,15 +29,20 @@ class Residentes(tk.Frame):
         self.tabla.pack(fill="x")
 
     def edad(self):
-        e = self.e["nac"]
-        try:
-            texto = f"{e.texto_base} · edad: {calcular_edad(fecha(e.get()))} años"
-        except ValueError:
-            texto = e.texto_base
-        e.etiqueta.config(text=texto)
+        e = self.e["nac"]; color = GRIS
+        texto = e.texto_base
+        if e.get().strip():
+            try:
+                texto = f"{e.texto_base} · edad: {calcular_edad(fecha_nacimiento(e.get()))} años ✔"
+                color = VERDE
+            except ValueError as error:
+                # mientras escribe, solo avisa cuando la fecha ya está completa
+                if len(e.get().strip()) >= 10:
+                    texto, color = f"✖ {error}", ROJO
+        e.etiqueta.config(text=texto, fg=color)
 
     def reiniciar_edad(self):
-        e = self.e["nac"]; e.etiqueta.config(text=e.texto_base)
+        e = self.e["nac"]; e.etiqueta.config(text=e.texto_base, fg=GRIS)
 
     def refrescar(self):
         try:
@@ -51,9 +58,15 @@ class Residentes(tk.Frame):
         try:
             v = {k: e.get().strip() for k, e in self.e.items()}
             requerir(v, "ci", "nombre", "apellidos", "nac", "ingreso")
-            nacimiento, ingreso = fecha(v["nac"]), fecha(v["ingreso"])
-            if ingreso < nacimiento or not self.sexo.get():
-                raise ValueError("Revise la fecha de ingreso y seleccione el sexo.")
+            if not re.fullmatch(r"[0-9][0-9.\-]{3,14}[0-9A-Za-z]?", v["ci"]) or sum(c.isdigit() for c in v["ci"]) < 5:
+                raise ValueError("CI inválida: use solo números (ej. 4.567.890) y, si corresponde, el complemento.")
+            for campo, texto in (("nombre", "El nombre"), ("apellidos", "Los apellidos")):
+                if not re.fullmatch(r"[^\W\d_]+(?:[ '.\-][^\W\d_]+)*\.?", v[campo]):
+                    raise ValueError(f"{texto} solo puede tener letras.")
+            nacimiento = fecha_nacimiento(v["nac"])
+            ingreso = fecha_ingreso(v["ingreso"], nacimiento)
+            if not self.sexo.get():
+                raise ValueError("Seleccione el sexo.")
             with transaccion() as cur:
                 cur.execute(
                     "INSERT INTO Residente (ci, nombre, apellidos, fecha_nac, sexo, fecha_ingreso, contacto_familiar) "

@@ -3,6 +3,10 @@ import tkinter as tk
 from db import transaccion, requerir, consultar, fecha
 
 CATEGORIAS_BASE = ["Medicamento", "Curación", "Higiene", "Equipo médico", "Otros"]
+# Siempre aparecen en la lista; se crean en la base de datos la primera vez que se usan
+PROVEEDORES_BASE = ["Droguería Central", "Distribuidora Médica Andina", "Farmacia Santa Rita",
+                    "Droguería Illimani", "Insumos Médicos del Altiplano",
+                    "Distribuidora Hospitalaria Sopocachi", "Farmacia Cruz del Sur"]
 
 
 def buscar_o_crear(cur, tabla, col_id, nombre):
@@ -51,9 +55,12 @@ class Suministros(tk.Frame):
             guardadas = [r[0] for r in consultar("SELECT nombre FROM Categoria ORDER BY nombre")]
             extra = [c for c in guardadas if c.lower() not in (b.lower() for b in CATEGORIAS_BASE)]
             self.e['categoria']['values'] = CATEGORIAS_BASE + extra
-            self.e['proveedor']['values'] = [r[0] for r in consultar("SELECT nombre FROM Proveedor ORDER BY nombre")]
+            guardados = [r[0] for r in consultar("SELECT nombre FROM Proveedor ORDER BY nombre")]
+            base = [p for p in PROVEEDORES_BASE if p.lower() not in (g.lower() for g in guardados)]
+            self.e['proveedor']['values'] = sorted(guardados + base, key=str.lower)
         except Exception as error:
             self.e['categoria']['values'] = CATEGORIAS_BASE
+            self.e['proveedor']['values'] = sorted(PROVEEDORES_BASE, key=str.lower)
             aviso(self.mensaje, str(error), ok=False)
 
     def vaciar(self):

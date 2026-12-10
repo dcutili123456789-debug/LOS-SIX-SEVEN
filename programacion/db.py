@@ -84,6 +84,36 @@ def fecha(texto, *, futura=False):
     return dia
 
 
+EDAD_MINIMA = 60   # tercera edad (adulto mayor) en Bolivia
+EDAD_MAXIMA = 110
+
+
+def edad_en(nacimiento, dia):
+    return dia.year - nacimiento.year - ((dia.month, dia.day) < (nacimiento.month, nacimiento.day))
+
+
+def fecha_nacimiento(texto):
+    """Fecha de nacimiento válida para un residente: debe tener entre 60 y 110 años."""
+    dia = fecha(texto)
+    edad = edad_en(dia, date.today())
+    if edad < EDAD_MINIMA:
+        raise ValueError(f"Solo se admiten adultos mayores: {EDAD_MINIMA} años o más "
+                         f"(la fecha indicada corresponde a {edad} años).")
+    if edad > EDAD_MAXIMA:
+        raise ValueError(f"La fecha indicada corresponde a {edad} años; revise el año de nacimiento.")
+    return dia
+
+
+def fecha_ingreso(texto, nacimiento):
+    """Fecha de ingreso: no futura y cuando el residente ya tenía 60 años o más."""
+    dia = fecha(texto)
+    if dia < nacimiento:
+        raise ValueError("La fecha de ingreso no puede ser anterior al nacimiento.")
+    if edad_en(nacimiento, dia) < EDAD_MINIMA:
+        raise ValueError(f"En la fecha de ingreso el residente aún no tenía {EDAD_MINIMA} años.")
+    return dia
+
+
 def requerir(datos, *claves):
     if any(not datos[clave] for clave in claves):
         raise ValueError("Complete los campos obligatorios.")
