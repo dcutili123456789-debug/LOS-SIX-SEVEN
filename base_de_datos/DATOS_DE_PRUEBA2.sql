@@ -262,3 +262,19 @@ COMMIT;
 -- Verificación rápida (debe salir 25 residentes activos)
 SELECT COUNT(*) AS residentes_activos FROM Residente WHERE fecha_baja IS NULL;
 SELECT nombre,stock_fisico,stock_disponible,stock_min FROM v_stock ORDER BY nombre;
+
+INSERT IGNORE INTO Proveedor (nombre,telefono) VALUES
+ ('Droguería Illimani','2 2334455'),
+ ('Insumos Médicos del Altiplano','2 2556677'),
+ ('Distribuidora Hospitalaria Sopocachi','2 2119988'),
+ ('Farmacia Cruz del Sur','2 2742310');
+ set sql_safe_updates = 0;
+
+UPDATE Residente
+SET contacto_familiar = REGEXP_REPLACE(contacto_familiar,
+  '09([0-9])([0-9]) ([0-9])([0-9])([0-9]) ([0-9]{3})$', '7$2$3$4 $5$6')
+WHERE contacto_familiar REGEXP '09[0-9]{2} [0-9]{3} [0-9]{3}$';
+
+SELECT contacto_familiar FROM Residente;
+
+SET SQL_SAFE_UPDATES = 1;
