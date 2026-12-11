@@ -89,19 +89,19 @@ def ingresos(fig, filas):
 def patologias(fig, filas):
     if not filas: return vacio(fig)
     n, v = [str(f[0]) for f in filas], [int(f[1]) for f in filas]
-    horizontal(fig, n, v, "Patologías más registradas en los historiales")
+    horizontal(fig, n, v, "Patologías registradas en los historiales")
     return f"La patología más frecuente es «{n[0]}» con {v[0]} registros ({pct(v[0], sum(v)):.0f}% de las mostradas).", v
 
 def recetas(fig, filas):
     if not filas: return vacio(fig)
     n, v = [str(f[0]) for f in filas], [int(f[1]) for f in filas]
-    horizontal(fig, n, v, "Medicamentos más recetados", " recetas")
+    horizontal(fig, n, v, "Medicamentos recetados", " recetas")
     return f"El más recetado es {n[0]} ({v[0]} prescripciones): conviene mantener su stock sobre el mínimo.", v
 
 def stock(fig, filas):
     if not filas: return vacio(fig)
-    f = sorted(((str(n), int(d), int(m)) for n, d, m in filas), key=lambda x: x[1] / x[2] if x[2] else 9999)[:8]
-    ax = ejes(fig, "Stock disponible frente al mínimo (los 8 insumos más justos)", "x"); ys = list(range(len(f)))[::-1]
+    f = sorted(((str(n), int(d), int(m)) for n, d, m in filas), key=lambda x: x[1] / x[2] if x[2] else 9999)
+    ax = ejes(fig, "Stock disponible frente al mínimo", "x"); ys = list(range(len(f)))[::-1]
     ax.barh(ys, [x[1] for x in f], color=[ROJO if d < m else AZUL for _, d, m in f], height=.6)
     tope = max(max(x[1], x[2]) for x in f) or 1
     for y, (_, d, m) in zip(ys, f):
@@ -147,10 +147,10 @@ GRAFICAS = {  # menú: (consulta SQL, función, qué muestra)
     "Ingresos de residentes por año": ("SELECT YEAR(fecha_ingreso), COUNT(*) FROM Residente "
         "GROUP BY YEAR(fecha_ingreso) ORDER BY YEAR(fecha_ingreso)", ingresos, "Cuántos residentes ingresaron cada año."),
     "Patologías más frecuentes": ("SELECT patologia, COUNT(*) FROM Historial GROUP BY patologia "
-        "ORDER BY COUNT(*) DESC, patologia LIMIT 6", patologias, "Las enfermedades que más aparecen en los historiales."),
-    "Medicamentos más recetados": ("SELECT i.nombre, COUNT(*) FROM Prescripcion p "
+        "ORDER BY COUNT(*) DESC, patologia", patologias, "Las enfermedades que más aparecen en los historiales."),
+    "Medicamentos recetados": ("SELECT i.nombre, COUNT(*) FROM Prescripcion p "
         "JOIN Medicamento m ON m.id_medicamento = p.id_medicamento JOIN Insumo i ON i.id_insumo = m.id_insumo "
-        "GROUP BY i.id_insumo, i.nombre ORDER BY COUNT(*) DESC, i.nombre LIMIT 6", recetas,
+        "GROUP BY i.id_insumo, i.nombre ORDER BY COUNT(*) DESC, i.nombre", recetas,
         "Qué medicamentos tienen más prescripciones."),
     "Stock disponible vs. mínimo": ("SELECT nombre, stock_disponible, stock_min FROM v_stock", stock,
         "Cuánto hay de cada insumo comparado con el mínimo que debería haber."),

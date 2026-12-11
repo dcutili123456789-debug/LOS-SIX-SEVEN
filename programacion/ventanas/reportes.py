@@ -1,4 +1,7 @@
-import csv
+import os
+import subprocess
+import sys
+import tempfile
 import tkinter as tk
 from datetime import date, timedelta
 from tkinter import filedialog, messagebox, ttk
@@ -8,7 +11,7 @@ from ventanas.estilo import BLANCO, boton, campos, etiqueta, pagina, colorear, c
 import functools
 import mysql.connector
 from matplotlib.figure import Figure
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+from matplotlib.backends.backend_pdf import PdfPages
 from ventanas import graficas as g
 
 def seguro(fn):
@@ -113,6 +116,47 @@ def celda_csv(valor):
     return valor
 
 
+def abrir_archivo(ruta):
+    if sys.platform.startswith("win"):
+        os.startfile(ruta)
+    else:
+        subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", ruta])
+
+
+def crear_pdf(ruta, titulo, columnas, filas, dibujar, datos_grafica, subtitulo=""):
+    """PDF: página(s) con la tabla del reporte y, al final, la misma gráfica de Estadísticas."""
+    por_pagina = 24
+    with PdfPages(ruta) as pdf:
+        bloques = [filas[i:i + por_pagina] for i in range(0, len(filas), por_pagina)] or [[]]
+        for n, bloque in enumerate(bloques, 1):
+            fig = Figure(figsize=(11.69, 8.27))          # A4 horizontal
+            fig.text(.05, .93, f"Reporte: {titulo}", fontsize=17, fontweight="bold", color=g.TEXTO)
+            fig.text(.05, .895, f"{subtitulo}Fecha: {date.today().strftime('%d/%m/%Y')}   |   Registros: {len(filas)}"
+                     f"   |   Página {n} de {len(bloques)}", fontsize=9, color=g.GRIS)
+            if bloque:
+                tabla = fig.add_axes([.05, .06, .9, .8]).table(
+                    cellText=[[str(v) for v in mostrar(f)] for f in bloque], colLabels=list(columnas),
+                    loc="upper center", cellLoc="left")
+                tabla.auto_set_font_size(False); tabla.set_fontsize(9); tabla.scale(1, 1.6)
+                for (r, _), celda in tabla.get_celld().items():
+                    celda.set_edgecolor("#D3DAE4")
+                    if r == 0:
+                        celda.set_facecolor(g.AZUL); celda.get_text().set_color("white"); celda.get_text().set_fontweight("bold")
+                fig.axes[0].axis("off")
+            else:
+                fig.text(.5, .5, "No se encontraron registros.", ha="center", color=g.GRIS, fontsize=13)
+            pdf.savefig(fig)
+        fig = Figure(figsize=(11.69, 8.27))
+        fig.text(.05, .93, f"Estadística: {titulo}", fontsize=17, fontweight="bold", color=g.TEXTO)
+        try:
+            texto, _ = dibujar(fig, datos_grafica)
+            fig.tight_layout(rect=(0.03, 0.1, 0.97, 0.9))
+        except Exception as error:
+            fig.clear(); texto = f"No se pudo dibujar la gráfica: {error}"
+        fig.text(.05, .04, texto, fontsize=11, color=g.TEXTO, wrap=True)
+        pdf.savefig(fig)
+
+
 class Reportes(tk.Frame):
     def __init__(self, padre):
         super().__init__(padre)
@@ -135,30 +179,19 @@ class Reportes(tk.Frame):
         hoy = date.today()
         for clave, dia in (("desde", hoy - timedelta(days=29)), ("hasta", hoy)):
             self.filtro[clave].insert(0, dia.strftime("%d/%m/%Y"))
-            self.filtro[clave].bind("<KeyRelease>", self.invalidar)
+            self.filtro[clave].bind("<KeyRelease>", self.al_cambiar_fecha)
 
         acciones = tk.Frame(card, bg=BLANCO)
         acciones.pack(fill="x", pady=12)
-        boton(acciones, "Generar", self.generar).pack(side="left", padx=(0, 8))
-        self.exportar_boton = boton(acciones, "Exportar CSV", self.exportar, sec=True)
-        self.exportar_boton.pack(side="left", padx=(0, 8))
-        self.png_boton = boton(acciones, "Guardar gráfica (PNG)", self.exportar_png, sec=True)
-        self.png_boton.pack(side="left")
+        self.imprimir_boton = boton(acciones, "Imprimir", self.imprimir)
+        self.imprimir_boton.pack(side="left", padx=(0, 8))
+        self.exportar_boton = boton(acciones, "Exportar PDF", self.exportar, sec=True)
+        self.exportar_boton.pack(side="left")
         self.estado = etiqueta(card, "")
         self.estado.pack(anchor="w", pady=(0, 5))
 
-        pestanas = ttk.Notebook(card)
-        pestanas.pack(fill="both", expand=True)
-        area = tk.Frame(pestanas, bg=BLANCO)
-        pestanas.add(area, text="  Tabla  ")
-        panel = tk.Frame(pestanas, bg=BLANCO)
-        pestanas.add(panel, text="  Gráfica  ")
-        self.figura = Figure(figsize=(8.4, 3.5), dpi=90)
-        self.lienzo = FigureCanvasTkAgg(self.figura, master=panel)
-        self.lienzo.get_tk_widget().pack(fill="both", expand=True)
-        self.interpretacion = tk.Label(panel, text="", justify="left", wraplength=760, anchor="w",
-                                       bg="#DCE9FA", fg="#142139", font=("Segoe UI", 11), padx=12, pady=8)
-        self.interpretacion.pack(fill="x")
+        area = tk.Frame(card, bg=BLANCO)
+        area.pack(fill="both", expand=True)
         self.tabla = ttk.Treeview(area, show="headings", height=8)
         configurar_tags(self.tabla)
         vertical = ttk.Scrollbar(area, orient="vertical", command=self.tabla.yview)
@@ -170,7 +203,7 @@ class Reportes(tk.Frame):
         self.cambiar_tipo()
 
     def refrescar(self):
-        self.invalidar()
+        self.generar()
 
     def cambiar_tipo(self, _evento=None):
         tipo = self.tipo.get()
@@ -179,24 +212,34 @@ class Reportes(tk.Frame):
             self.fechas.pack(fill="x", after=self.descripcion)
         else:
             self.fechas.pack_forget()
-        self.invalidar()
+        self.generar()
 
-    def invalidar(self, _evento=None):
+    def al_cambiar_fecha(self, _evento=None):
+        try:
+            periodo(self.filtro["desde"].get(), self.filtro["hasta"].get())
+        except ValueError:
+            self.vaciar("Escribe un período válido (dd/mm/aaaa).")
+            return
+        self.generar()
+
+    def vaciar(self, mensaje=""):
         self.filas = []
         self.tabla.delete(*self.tabla.get_children())
         self.exportar_boton.config(state="disabled")
-        self.png_boton.config(state="disabled")
-        self.figura.clear(); self.lienzo.draw(); self.interpretacion.config(text="")
-        self.estado.config(text="Genera un reporte para ver los resultados.")
+        self.imprimir_boton.config(state="disabled")
+        self.estado.config(text=mensaje)
+
+    def parametros(self):
+        if self.tipo.get() == "Movimientos":
+            return periodo(self.filtro["desde"].get(), self.filtro["hasta"].get())
+        return ()
 
     @seguro
     def generar(self):
-        self.invalidar()
+        self.vaciar()
         tipo = self.tipo.get()
-        parametros = ()
-        if tipo == "Movimientos":
-            parametros = periodo(self.filtro["desde"].get(), self.filtro["hasta"].get())
-        columnas, sql, (dibujar, sql_grafica) = REPORTES[tipo]
+        parametros = self.parametros()
+        columnas, sql, _ = REPORTES[tipo]
         filas = consultar(sql, parametros)
         self.tabla.configure(columns=columnas)
         for columna in columnas:
@@ -209,52 +252,46 @@ class Reportes(tk.Frame):
                 valores[k], tags = colorear(valores[k])
             self.tabla.insert("", "end", values=valores, tags=tags)
         self.tipo_generado, self.columnas, self.filas = tipo, columnas, filas
+        self.imprimir_boton.config(state="normal")
         if filas:
             self.exportar_boton.config(state="normal")
             self.estado.config(text=f"Registros: {len(filas)}")
         else:
             self.estado.config(text="No se encontraron registros.")
-        self.graficar(dibujar, sql_grafica or SQL_GRAFICA.get(dibujar), parametros if sql_grafica else ())
 
-    def graficar(self, dibujar, sql, parametros):
-        self.figura.clear()
-        try:
-            texto, _ = dibujar(self.figura, consultar(sql, parametros))
-            self.figura.tight_layout()
-            self.png_boton.config(state="normal")
-        except Exception as error:
-            self.figura.clear()
-            texto = f"No se pudo dibujar la gráfica: {error}"
-        self.lienzo.draw()
-        self.interpretacion.config(text=texto)
+    def armar_pdf(self, ruta):
+        tipo = self.tipo_generado
+        _, _, (dibujar, sql_grafica) = REPORTES[tipo]
+        datos = consultar(sql_grafica or SQL_GRAFICA[dibujar], self.parametros() if sql_grafica else ())
+        subtitulo = ""
+        if tipo == "Movimientos":
+            subtitulo = f"Período: {self.filtro['desde'].get()} a {self.filtro['hasta'].get()}   |   "
+        crear_pdf(ruta, tipo, self.columnas, self.filas, dibujar, datos, subtitulo)
 
-    def exportar_png(self):
-        ruta = filedialog.asksaveasfilename(
-            parent=self, title="Guardar gráfica", defaultextension=".png", filetypes=[("Imagen PNG", "*.png")],
-            initialfile=f"grafica_{self.tipo_generado.lower().replace(' ', '_')}_{date.today().isoformat()}.png")
-        if ruta:
-            try:
-                self.figura.savefig(ruta, dpi=150, bbox_inches="tight", facecolor="white")
-                self.estado.config(text="Gráfica guardada como imagen PNG.")
-            except OSError as error:
-                messagebox.showerror("No se pudo guardar", str(error), parent=self)
+    def nombre_pdf(self):
+        return f"reporte_{self.tipo_generado.lower().replace(' ', '_')}_{date.today().isoformat()}.pdf"
 
+    @seguro
+    def imprimir(self):
+        if not self.tipo_generado:
+            return
+        ruta = os.path.join(tempfile.gettempdir(), self.nombre_pdf())
+        self.armar_pdf(ruta)
+        abrir_archivo(ruta)
+        self.estado.config(text="Reporte con gráfica listo: imprímelo desde el visor de PDF.")
+
+    @seguro
     def exportar(self):
-        if not self.filas:
+        if not self.tipo_generado:
             return
         ruta = filedialog.asksaveasfilename(
-            parent=self, title="Exportar reporte", defaultextension=".csv",
-            filetypes=[("Archivo CSV", "*.csv")],
-            initialfile=f"reporte_{self.tipo_generado.lower()}_{date.today().isoformat()}.csv",
-        )
+            parent=self, title="Exportar reporte", defaultextension=".pdf",
+            filetypes=[("Archivo PDF", "*.pdf")], initialfile=self.nombre_pdf())
         if not ruta:
             return
         try:
-            with open(ruta, "w", encoding="utf-8-sig", newline="") as archivo:
-                escritor = csv.writer(archivo, delimiter=";")
-                escritor.writerow(self.columnas)
-                escritor.writerows([celda_csv(valor) for valor in fila] for fila in self.filas)
+            self.armar_pdf(ruta)
         except OSError as error:
             messagebox.showerror("No se pudo exportar", str(error), parent=self)
             return
-        self.estado.config(text=f"CSV exportado. Registros: {len(self.filas)}")
+        self.estado.config(text="Reporte con gráfica exportado en PDF.")
