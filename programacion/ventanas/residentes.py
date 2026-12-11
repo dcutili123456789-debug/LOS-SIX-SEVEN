@@ -57,6 +57,7 @@ class Residentes(tk.Frame):
     def registrar(self):
         try:
             v = {k: e.get().strip() for k, e in self.e.items()}
+            v["ci"] = v["ci"].replace(".","")
             requerir(v, "ci", "nombre", "apellidos", "nac", "ingreso")
             if not re.fullmatch(r"[0-9][0-9.\-]{3,14}[0-9A-Za-z]?", v["ci"]) or sum(c.isdigit() for c in v["ci"]) < 5:
                 raise ValueError("CI inválida: use solo números (ej. 4.567.890) y, si corresponde, el complemento.")
