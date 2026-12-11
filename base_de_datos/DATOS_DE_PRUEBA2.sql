@@ -277,4 +277,7 @@ WHERE contacto_familiar REGEXP '09[0-9]{2} [0-9]{3} [0-9]{3}$';
 
 SELECT contacto_familiar FROM Residente;
 
+UPDATE Residente
+SET ci = REPLACE(ci, '.', '');
+
 SET SQL_SAFE_UPDATES = 1;
